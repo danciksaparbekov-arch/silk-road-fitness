@@ -42,6 +42,7 @@ var EXERCISES=[
  {id:'bulgarian',n:'Болгарские сплит-приседания (на ногу)',lad:'squat',k:1.1,t:12},
  {id:'pistol',n:'Пистолет с опорой (на ногу)',lad:'squat',k:1.8,t:10},
  {id:'row_bp',n:'Тяга рюкзака в наклоне',lad:'pull',k:1.2,t:15},
+ {id:'row_aus',n:'Австралийские подтягивания',lad:'pull',k:1.5,t:13},
  {id:'pull_neg',n:'Негативные подтягивания (5 с вниз)',lad:'pull',k:3,t:5},
  {id:'pullup',n:'Подтягивания',lad:'pull',k:3.5,t:8},
  {id:'crunch',n:'Скручивания',lad:'core',k:0.5,t:25},
@@ -58,7 +59,7 @@ var LADDERS=[
  {id:'core',name:'Корпус',tiers:[{ex:'crunch'},{ex:'legraise',r:15},{ex:'plank',r:15},{ex:'plank_tap',req:'планка 3×60 с'}]}
 ];
 // Всегда доступны в свободном режиме, но не входят в Кузницу
-var EXTRA_FREE=['pike','pull_neg'];
+var EXTRA_FREE=['pike','pull_neg','row_aus','pullup'];
 
 var REGIONS=[
  {n:'Иссык-Куль',note:'Тёплое озеро в горах. Отсюда всё начинается.'},
@@ -114,7 +115,7 @@ function fresh(now){
     army:{spear:0,cav:0,arch:0,shield:0},frac:{push:0,squat:0,pull:0,core:0},
     garrison:null,gold:0,
     upgrades:{walls:0,healer:0,scouts:0,smith:{spear:0,cav:0,arch:0,shield:0}},
-    provisions:0,foodDays:[],trainDays:[],restDays:[],sessions:[],
+    provisions:0,foodDays:[],trainDays:[],restDays:[],lightDays:[],sessions:[],
     enemy:{miss:0,lastDay:addDays(t,-1),revenge:false,truceUntil:null,truceUsedMonth:{}},
     plan:{nextWorkout:'A',moved:null,weekStart:t},
     settings:{trainDow:[2,4,6],time:'21:30',watchCheck:false},
@@ -163,7 +164,7 @@ function mergeStates(a,b,now){
   ['army','frac','unlocked'].forEach(function(k){for(var u in r[k])r[k][u]=mx(a[k][u],b[k][u]);});
   ['walls','healer','scouts'].forEach(function(k){r.upgrades[k]=mx(a.upgrades[k],b.upgrades[k]);});
   for(var u in r.upgrades.smith)r.upgrades.smith[u]=mx(a.upgrades.smith[u],b.upgrades.smith[u]);
-  ['foodDays','trainDays','restDays'].forEach(function(k){
+  ['foodDays','trainDays','restDays','lightDays'].forEach(function(k){
     var m={};(a[k]||[]).concat(b[k]||[]).forEach(function(d){m[d]=1;});r[k]=Object.keys(m).sort();
   });
   var seen={},ss=[];
@@ -187,6 +188,7 @@ function isTrainDay(s,d){
   return s.settings.trainDow.indexOf(dow(d))>=0;
 }
 function hasSession(s,d){return s.trainDays.indexOf(d)>=0;}
+function hasLight(s,d){return (s.lightDays||[]).indexOf(d)>=0;}
 function planWeek(s,d){return Math.floor(diffDays(s.plan.weekStart,d)/7);}
 function weekSessions(s,now){
   var d=gameDay(now),wk=weekKey(d),n=0;
@@ -208,12 +210,13 @@ function ex(id,sets,lo,hi,extra){var o={ex:id,sets:sets,lo:lo,hi:hi};if(extra)fo
 function buildWorkout(s,w){
   var pullupOn=s.unlocked.pull>=3,pushEx=LADDERS[0].tiers[Math.min(s.unlocked.push,4)].ex,items;
   if(w==='A'){
-    items=[pullupOn?ex('pullup',4,1,8,{max:true}):ex('pull_neg',4,3,3),
-      ex(pushEx,4,8,15),ex('bulgarian',3,8,12),ex('row_bp',3,10,15),ex('plank',3,3,6)];
+    // До открытия подтягиваний: негативы 3×1–2 (перед ними один «максимум» подтягиваний в свободном режиме); тяга на турнике вместо рюкзака
+    items=[pullupOn?ex('pullup',4,1,8,{max:true}):ex('pull_neg',3,1,2,{note:'Сначала один максимум подтягиваний (запиши в свободном режиме), потом негативы'}),
+      ex(pushEx,4,8,15),ex('bulgarian',3,8,12),ex('row_aus',3,10,13),ex('plank',3,3,6)];
     items[0].rest=120;items[1].rest=120;items[2].rest=90;items[3].rest=90;items[4].rest=60;
   }else{
-    items=[pullupOn?ex('pullup',4,1,8,{max:true}):ex('pull_neg',4,3,5),
-      ex('pike',3,6,12),ex('row_bp',3,8,12),ex('squat_bp',4,12,20),ex('legraise',3,10,15)];
+    items=[pullupOn?ex('pullup',4,1,8,{max:true}):ex('pull_neg',3,1,2,{note:'Сначала один максимум подтягиваний (запиши в свободном режиме), потом негативы'}),
+      ex('pike',3,6,12),ex('row_aus',3,8,13),ex('squat_bp',4,12,20),ex('legraise',3,10,15)];
     items[0].rest=120;items[1].rest=120;items[2].rest=90;items[3].rest=90;items[4].rest=60;
   }
   return items;
@@ -230,7 +233,7 @@ function programFor(s,now){
     if(deload)o.sets=Math.ceil(it.sets/2);
     return o;
   });
-  return {day:d,type:'train',workout:s.plan.nextWorkout,short:!full,deload:deload,items:items,done:hasSession(s,d),move:canMove(s,now)};
+  return {day:d,type:'train',workout:s.plan.nextWorkout,short:!full,deload:deload,items:items,done:hasSession(s,d)||hasLight(s,d),light:canLight(s,now),move:canMove(s,now)};
 }
 function canMove(s,now){
   var d=gameDay(now),t=addDays(d,1);
@@ -246,6 +249,22 @@ function moveToTomorrow(s,now){
   addLog(s,d,'plan','Тренировка перенесена на завтра',0);
   return {ok:true,text:'Тренировка перенесена на завтра.'};
 }
+// Лёгкий день: 10 минут вместо тренировки — спасает от набега, но не считается сессией (без боя и награды).
+// План не сдвигается (следующая тренировка A/B та же). Не чаще раза в неделю плана.
+function canLight(s,now){
+  var d=gameDay(now);
+  if(!isTrainDay(s,d))return {ok:false,text:'Сегодня день отдыха.'};
+  if(hasSession(s,d)||hasLight(s,d))return {ok:false,text:'Норма дня уже выполнена.'};
+  var wk=planWeek(s,d);
+  if((s.lightDays||[]).some(function(x){return planWeek(s,x)===wk;}))return {ok:false,text:'Лёгкий день уже был на этой неделе.'};
+  return {ok:true};
+}
+function markLight(s,now){
+  var c=canLight(s,now);if(!c.ok)return c;
+  var d=gameDay(now);if(!s.lightDays)s.lightDays=[];
+  capPush(s.lightDays,d,60);addLog(s,d,'rest','Лёгкий день: 10 минут',0);
+  return {ok:true,text:'Лёгкий день засчитан: набега не будет. План не сдвинут.'};
+}
 function markRest(s,now){
   var d=gameDay(now);if(s.restDays.indexOf(d)>=0)return {ok:false,text:'День отдыха уже засчитан.'};
   capPush(s.restDays,d,60);addLog(s,d,'rest','День отдыха: мобильность',0);
@@ -256,7 +275,8 @@ function availableEx(s){
   LADDERS.forEach(function(l){
     l.tiers.forEach(function(t,i){if(i<=s.unlocked[l.id])out.push(t.ex);});
   });
-  return out.concat(EXTRA_FREE);
+  EXTRA_FREE.forEach(function(x){if(out.indexOf(x)<0)out.push(x);});
+  return out;
 }
 
 /* ---------- Достоверность подходов ---------- */
@@ -537,7 +557,7 @@ function processDays(s,now){
   if(diffDays(start,y)>=NO_RETRO_DAYS)start=addDays(y,-(NO_RETRO_DAYS-1));
   for(var d=start;d<=y;d=addDays(d,1)){
     if(s.enemy.truceUntil&&d<=s.enemy.truceUntil)continue; // перемирие: без штрафов и без дани
-    var met=isTrainDay(s,d)?hasSession(s,d):(hasSession(s,d)||s.restDays.indexOf(d)>=0);
+    var met=isTrainDay(s,d)?(hasSession(s,d)||hasLight(s,d)):(hasSession(s,d)||s.restDays.indexOf(d)>=0);
     s.gold+=3*s.region;
     if(met){s.enemy.miss=0;continue;}
     s.enemy.miss++;s.enemy.revenge=true;
@@ -575,7 +595,7 @@ Object.assign(SR,{
   GARRISON_N:GARRISON_N,TEMPLATES:TEMPLATES,FLAG_TEXT:FLAG_TEXT,
   fresh:fresh,migrate:migrate,mergeStates:mergeStates,spawnGarrison:spawnGarrison,count:count,hpOf:hpOf,
   isTrainDay:isTrainDay,hasSession:hasSession,planWeek:planWeek,weekSessions:weekSessions,setSettings:setSettings,
-  programFor:programFor,canMove:canMove,moveToTomorrow:moveToTomorrow,markRest:markRest,availableEx:availableEx,
+  programFor:programFor,canMove:canMove,moveToTomorrow:moveToTomorrow,markRest:markRest,canLight:canLight,markLight:markLight,availableEx:availableEx,
   flagSets:flagSets,addSet:addSet,setWatchCheck:setWatchCheck,VERIFY_BONUS:VERIFY_BONUS,calcMods:calcMods,calcSession:calcSession,finishSession:finishSession,unitsText:unitsText,
   saveWeight:saveWeight,markFood:markFood,unlockTier:unlockTier,drawCard:drawCard,claimCard:claimCard,
   shopInfo:shopInfo,buy:buy,simulateBattle:simulateBattle,attack:attack,bossReady:bossReady,passBoss:passBoss,conquer:conquer,

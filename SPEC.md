@@ -49,6 +49,7 @@ Exercise catalog (replaces LADDERS tiers; Forge still unlocks within each ladder
 | bulgarian | Болгарские сплит-приседания (на ногу) | squat | 1.1 | повт |
 | pistol | Пистолет с опорой (на ногу) | squat | 1.8 | повт |
 | row_bp | Тяга рюкзака в наклоне | pull | 1.2 | повт |
+| row_aus | Австралийские подтягивания | pull | 1.5 | повт |
 | pull_neg | Негативные подтягивания (5 с вниз) | pull | 3 | повт |
 | pullup | Подтягивания | pull | 3.5 | повт |
 | crunch | Скручивания | core | 0.5 | повт |
@@ -98,9 +99,9 @@ Schedule: `settings.trainDow` (default Tue/Thu/Sat), editable in a small «На�
 Workouts alternate A/B by `plan.nextWorkout` (flip after each finished program session).
 On weekdays (Mon–Fri) show the **short** version = first 4 items; on Sat/Sun the full 5.
 Deload: every 6th week since `plan.weekStart` → sets halved (ceil).
-- **A:** 1) pull: `pull_neg` 4×3 (if pullup unlocked → `pullup` 4×max) · 2) push main = current Forge push tier 4×8–15 ·
-  3) `bulgarian` 3×8–12/нога · 4) `row_bp` 3×10–15 · 5) `plank` 3×3–6 (30–60 с)
-- **B:** 1) `pull_neg` 4×3–5 (if pullup unlocked → `pullup` 4×max) · 2) `pike` 3×6–12 · 3) `row_bp` 3×8–12 ·
+- **A:** 1) pull: `pull_neg` 3×1–2 (if pullup unlocked → `pullup` 4×max) · 2) push main = current Forge push tier 4×8–15 ·
+  3) `bulgarian` 3×8–12/нога · 4) `row_aus` 3×10–13 · 5) `plank` 3×3–6 (30–60 с)
+- **B:** 1) `pull_neg` 3×1–2 (if pullup unlocked → `pullup` 4×max) · 2) `pike` 3×6–12 · 3) `row_aus` 3×8–13 ·
   4) `squat_bp` 4×12–20 · 5) `legraise` 3×10–15
 Rest between sets: pull/push main 120 s, others 90 s, core 60 s.
 «Сегодня» card: training day → workout list; each set is a row with reps input prefilled with the range top, a «✓» button
