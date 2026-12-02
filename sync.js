@@ -70,18 +70,19 @@ function pullState(code){
     if(!r.ok)throw new Error('http '+r.status);return r.json();
   }).then(function(j){return j&&j.state||null;});
 }
+// Возвращает Promise<true|false>: дошло ли состояние до облака
 function pushState(S){
-  if(!configured()||!validCode(S.settings.linkCode))return Promise.resolve();
+  if(!configured()||!validCode(S.settings.linkCode))return Promise.resolve(false);
   return fetch(WORKER_URL.replace(/\/+$/,'')+'/state',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({code:S.settings.linkCode,state:S}),keepalive:true
-  }).catch(function(){});
+  }).then(function(r){return r.ok;},function(){return false;});
 }
-function scheduleState(S){
-  if(!configured()||!validCode(S.settings.linkCode))return;
+function scheduleState(fn){
   clearTimeout(stTimer);
-  stTimer=setTimeout(function(){pushState(S);},2500);
+  stTimer=setTimeout(fn,2500);
 }
+function cancelState(){clearTimeout(stTimer);}
 
-root.SRSync={validCode:validCode,pullState:pullState,pushState:pushState,scheduleState:scheduleState,configured:configured,ensureCode:ensureCode,linkUrl:linkUrl,buildPayload:buildPayload,schedule:schedule,send:send};
+root.SRSync={validCode:validCode,pullState:pullState,pushState:pushState,scheduleState:scheduleState,cancelState:cancelState,configured:configured,ensureCode:ensureCode,linkUrl:linkUrl,buildPayload:buildPayload,schedule:schedule,send:send};
 })(typeof window!=='undefined'?window:this);

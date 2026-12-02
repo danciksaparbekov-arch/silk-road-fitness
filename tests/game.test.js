@@ -275,3 +275,19 @@ test('mergeStates: максимум по разведке и войскам, и�
   assert.strictEqual(r.army.cav, 7);
   assert.deepStrictEqual(r.trainDays, ['2026-11-20', '2026-11-22']);
 });
+
+test('syncPlan: два устройства по очереди не затирают друг друга', () => {
+  // нет облака → отправить
+  assert.equal(SR.syncPlan(null, null, 5, true), 'push');
+  // облако = локальное → ничего
+  assert.equal(SR.syncPlan(7, 3, 7, false), 'same');
+  // другое устройство обновило облако, здесь изменений нет → взять облако (даже если локальное «новее» по часам)
+  assert.equal(SR.syncPlan(10, 5, 20, false), 'take');
+  // облако поменялось и здесь есть неотправленное → слияние
+  assert.equal(SR.syncPlan(10, 5, 20, true), 'merge');
+  // облако не менялось, здесь есть изменения → отправить
+  assert.equal(SR.syncPlan(5, 5, 20, true), 'push');
+  assert.equal(SR.syncPlan(5, 5, 20, false), 'same');
+  // устройство ещё не отслеживало версию облака (старый код) → безопасное слияние
+  assert.equal(SR.syncPlan(10, null, 20, false), 'merge');
+});

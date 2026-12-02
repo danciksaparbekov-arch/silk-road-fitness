@@ -314,7 +314,7 @@ var progReps={};            // введённые повторы по ключу
 var summary=[];             // события врага для баннера «Пока тебя не было»
 var viewIdx=null,anim=false,pendingImport=null,lastBattle=null;
 var restEnd=0,restTimer=null;
-var cloudReady=false,MKEY='silkroad.mergedCode';
+var cloudReady=false,MKEY='silkroad.mergedCode',SEENKEY='silkroad.syncSeen',DIRTYKEY='silkroad.syncDirty',syncBusy=null;
 var dbRef=null,dbBusy=false,dbDirty=false,dbTimer=null;
 
 function $(id){return document.getElementById(id);}
@@ -327,7 +327,7 @@ function saveDraft(){try{localStorage.setItem(DKEY,JSON.stringify({d:SR.gameDay(
 function save(){
   S.updatedAt=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
-  if(window.SRSync){SRSync.schedule(S);if(cloudReady)SRSync.scheduleState(S);}
+  if(window.SRSync){SRSync.schedule(S);if(SRSync.validCode(S.settings.linkCode)){setDirty(true);if(cloudReady)SRSync.scheduleState(pushNow);}}
   if(dbRef){dbDirty=true;clearTimeout(dbTimer);dbTimer=setTimeout(flushDb,700);}
 }
 function flushDb(){
@@ -338,24 +338,55 @@ function flushDb(){
 /* Синхронизация между устройствами через Worker (по коду linkCode).
    Первое подключение этого устройства к коду — слияние (максимум по прогрессу), дальше побеждает более новое. */
 function keepCode(n,code){if(code){n.settings=n.settings||{};n.settings.linkCode=code;}return n;}
-function cloudSync(){
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,String(v));}catch(e){}}
+function setDirty(v){lsSet(DIRTYKEY,v?'1':null);}
+function getSeen(){var v=lsGet(SEENKEY);return v==null?null:Number(v);}
+/* Отправка в облако. После успеха запоминаем, какую версию облака видели, и снимаем «грязь»,
+   если пока шла отправка ничего не поменялось. */
+function pushNow(){
+  if(!window.SRSync)return Promise.resolve(false);
+  SRSync.cancelState();
+  var u=S.updatedAt||0,code=S.settings.linkCode;
+  return SRSync.pushState(S).then(function(ok){
+    if(ok&&S.settings.linkCode===code){lsSet(SEENKEY,u);lsSet(MKEY,code);if((S.updatedAt||0)===u)setDirty(false);setSync('cloud');}
+    return ok;
+  });
+}
+function takeRemote(remote,code){
+  if(window.SRSync)SRSync.cancelState();
+  S=keepCode(SR.migrate(remote,now()),code);
+  lsSet(KEY,JSON.stringify(S));
+  lsSet(SEENKEY,S.updatedAt||0);setDirty(false);
+}
+/* Синхронизация между устройствами через Worker (по коду linkCode).
+   Решение — SR.syncPlan: облако поменял кто-то другой → берём его; поменяли и там, и тут → слияние;
+   менялось только здесь → отправляем. Время сохранения само по себе ничего не решает.
+   Вызывается при запуске и при каждом возврате в приложение; ход врага считается уже после. */
+function cloudPull(){
   var code=S.settings.linkCode;
   if(!window.SRSync||!SRSync.configured()||!SRSync.validCode(code))return Promise.resolve();
   return SRSync.pullState(code).then(function(remote){
-    var merged=false;try{merged=localStorage.getItem(MKEY)===code;}catch(e){}
-    if(remote&&!merged){
+    if(S.settings.linkCode!==code)return;
+    var seen=lsGet(MKEY)===code?getSeen():null;
+    var plan=SR.syncPlan(remote?(remote.updatedAt||0):null,seen,S.updatedAt||0,lsGet(DIRTYKEY)==='1');
+    if(plan==='take'){takeRemote(remote,code);setSync('cloud');}
+    else if(plan==='merge'){
       S=keepCode(SR.mergeStates(S,remote,now()),code);
-      try{localStorage.setItem(MKEY,code);}catch(e){}
-      save();toast('Прогресс объединён с облаком.');
-    }else if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){
-      S=keepCode(SR.migrate(remote,now()),code);
-      try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
-    }else{
-      try{localStorage.setItem(MKEY,code);}catch(e){}
-      SRSync.pushState(S);
+      lsSet(KEY,JSON.stringify(S));setDirty(true);
+      toast('Прогресс объединён с облаком.');
+      return pushNow();
     }
-    cloudReady=true;runEnemy();render();
-  }).catch(function(){});
+    else if(plan==='push')return pushNow();
+    else{lsSet(MKEY,code);lsSet(SEENKEY,S.updatedAt||0);setDirty(false);setSync('cloud');}
+  }).then(function(){cloudReady=true;});
+}
+function cloudSync(){
+  if(syncBusy)return syncBusy;
+  syncBusy=cloudPull().catch(function(){}).then(function(){
+    syncBusy=null;runEnemy();render();
+  });
+  return syncBusy;
 }
 function renderCloud(){
   var el=$('cloud');if(!el)return;
@@ -372,14 +403,14 @@ function renderCloud(){
 }
 function cloudOn(){
   SRSync.ensureCode(S);save();
-  try{localStorage.removeItem(MKEY);}catch(e){}
+  try{localStorage.removeItem(MKEY);localStorage.removeItem(SEENKEY);}catch(e){}
   cloudSync().then(function(){renderCloud();toast('Синхронизация включена.');});
 }
 function cloudJoin(){
   var c=String($('cloudcode').value||'').trim().toLowerCase();
   if(!SRSync.validCode(c)){toast('Код: 16 символов, латиница и цифры.');return;}
-  S.settings.linkCode=c;save();
-  try{localStorage.removeItem(MKEY);}catch(e){}
+  S.settings.linkCode=c;cloudReady=false;save();
+  try{localStorage.removeItem(MKEY);localStorage.removeItem(SEENKEY);}catch(e){}
   cloudSync().then(function(){renderCloud();});
 }
 async function initDb(){
@@ -450,6 +481,7 @@ function challengeBoss(){
 }
 function unlockTier(id){var r=SR.unlockTier(S,id,now());if(r.ok){save();toast(r.text);}render();}
 function buy(item,type){var r=SR.buy(S,item,type,now());if(r.ok)save();toast(r.text);render();}
+function lightDone(){var r=SR.markLight(S,now());if(r.ok)save();toast(r.text);render();}
 function restDone(){var r=SR.markRest(S,now());if(r.ok)save();toast(r.text);render();}
 function moveDay(){var r=SR.moveToTomorrow(S,now());if(r.ok)save();toast(r.text);render();}
 function truce(){
@@ -531,7 +563,9 @@ function renderToday(){
     }
     h+='<div class="row" style="margin-top:12px"><button type="button" data-act="finish"'+(draft.length?'':' disabled')+'>Завершить тренировку</button>'+
       '<button class="ghost" type="button" data-act="move"'+(p.move.ok?'':' disabled')+(p.move.ok?'':' title="'+esc(p.move.text)+'"')+'>Перенести на завтра</button>'+
+      '<button class="ghost" type="button" data-act="light"'+(p.light.ok?'':' disabled')+(p.light.ok?'':' title="'+esc(p.light.text)+'"')+'>Лёгкий день (10 мин)</button>'+
       '<button class="ghost" type="button" data-act="gotruce">Перемирие</button></div>';
+    if(p.light.ok)h+='<p class="small muted" style="margin-top:6px">Лёгкий день: 10 минут (отжимания, планка, приседания). Спасает от набега, но без боя и награды; раз в неделю.</p>';
     if(!p.move.ok&&!p.done)h+='<p class="small muted" style="margin-top:6px">Перенос недоступен: '+esc(p.move.text)+'</p>';
   }
   $('today').innerHTML=h;updateRest();
@@ -795,6 +829,7 @@ document.addEventListener('click',function(e){
   else if(a==='attack')attack();
   else if(a==='buy')buy(b.getAttribute('data-item'),b.getAttribute('data-type'));
   else if(a==='rest')restDone();
+  else if(a==='light')lightDone();
   else if(a==='move')moveDay();
   else if(a==='truce')truce();
   else if(a==='tglink')connectTg();
@@ -824,14 +859,17 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.id==='reps')addFreeSet();
   if(e.key==='Enter'&&e.target.id==='wt')saveWeight();
 });
-document.addEventListener('visibilitychange',function(){if(!document.hidden){if(runEnemy())render();if(window.SRSync)SRSync.schedule(S);}});
+// Вернулись в приложение: сначала забираем облако, потом ход врага. Ушли: сразу отправляем несохранённое.
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){cloudSync();if(window.SRSync)SRSync.schedule(S);}
+  else if(cloudReady&&lsGet(DIRTYKEY)==='1')pushNow();
+});
 $('addset').addEventListener('click',addFreeSet);
 $('exsel').addEventListener('change',renderSession);
 $('foodToday').addEventListener('click',function(){markFood(0);});
 $('foodYest').addEventListener('click',function(){markFood(-1);});
 $('wsave').addEventListener('click',saveWeight);
 
-runEnemy();
 render();
 initDb();
 cloudSync().then(renderCloud);

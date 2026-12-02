@@ -587,13 +587,26 @@ function startTruce(s,now,days){
   return {ok:true,text:'Перемирие до '+s.enemy.truceUntil+'.'};
 }
 
+/* Что делать при синхронизации с облаком.
+   remoteU: updatedAt облака; seen: updatedAt облака, которое устройство последним скачало/отправило (null = ещё не отслеживалось);
+   localU: updatedAt локального состояния; dirty: есть локальные изменения, не отправленные в облако. */
+function syncPlan(remoteU,seen,localU,dirty){
+  if(remoteU==null)return 'push';
+  if(remoteU===localU)return 'same';
+  if(seen==null)return 'merge';
+  var changed=remoteU!==seen;
+  if(changed&&dirty)return 'merge';
+  if(changed)return 'take';
+  return dirty?'push':'same';
+}
+
 /* ---------- Экспорт ---------- */
 Object.assign(SR,{
   gameDay:gameDay,addDays:addDays,diffDays:diffDays,dow:dow,weekKey:weekKey,ymd:ymd,
   UNITS:UNITS,LADS:LADS,LAD_UNIT:LAD_UNIT,UNIT_NAMES:UNIT_NAMES,UNIT_GEN:UNIT_GEN,STATS:STATS,PROV_MAX:PROV_MAX,
   EXERCISES:EXERCISES,EX:EX,LADDERS:LADDERS,REGIONS:REGIONS,CARDS:CARDS,SHOP:SHOP,WALLS_CUT:WALLS_CUT,
   GARRISON_N:GARRISON_N,TEMPLATES:TEMPLATES,FLAG_TEXT:FLAG_TEXT,
-  fresh:fresh,migrate:migrate,mergeStates:mergeStates,spawnGarrison:spawnGarrison,count:count,hpOf:hpOf,
+  fresh:fresh,migrate:migrate,mergeStates:mergeStates,syncPlan:syncPlan,spawnGarrison:spawnGarrison,count:count,hpOf:hpOf,
   isTrainDay:isTrainDay,hasSession:hasSession,planWeek:planWeek,weekSessions:weekSessions,setSettings:setSettings,
   programFor:programFor,canMove:canMove,moveToTomorrow:moveToTomorrow,markRest:markRest,canLight:canLight,markLight:markLight,availableEx:availableEx,
   flagSets:flagSets,addSet:addSet,setWatchCheck:setWatchCheck,VERIFY_BONUS:VERIFY_BONUS,calcMods:calcMods,calcSession:calcSession,finishSession:finishSession,unitsText:unitsText,
