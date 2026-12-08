@@ -247,6 +247,9 @@ ul.clean,ol.clean{list-style:none;margin:0;padding:0}
         <div class="row" style="margin-bottom:14px">
           <label class="f" for="ttime">Время тренировки<input id="ttime" type="time" value="21:30"></label>
         </div>
+        <h3>Зима</h3>
+        <p class="note">Без турника: подтягивания заменяются тягой рюкзака дома.</p>
+        <label class="f" style="flex-direction:row;gap:8px;align-items:center;margin:6px 0 14px"><input id="winterchk" type="checkbox" data-act="winter"> Зимний режим</label>
         <h3>Проверка часами</h3>
         <p class="note">Эксперимент: тренировка, подтверждённая часами (через Strava), даёт ×1.2 и без штрафа ⚠. Пока бот не подключён, на игру не влияет.</p>
         <label class="f" style="flex-direction:row;gap:8px;align-items:center;margin:6px 0 14px"><input id="watchchk" type="checkbox" data-act="watch"> Включить проверку часами</label>
@@ -775,6 +778,7 @@ function renderSettings(){
   }).join('');
   $('ttime').value=S.settings.time;
   $('watchchk').checked=S.settings.watchCheck===true;
+  $('winterchk').checked=S.settings.winter===true;
   var t=SR.gameDay(now()),on=S.enemy.truceUntil&&S.enemy.truceUntil>=t;
   $('truce').disabled=!!on;
   $('truceinfo').textContent=on?'Перемирие действует до '+fmtDate(S.enemy.truceUntil)+'.':(S.enemy.truceUsedMonth[t.slice(0,7)]?'В этом месяце перемирие уже использовано.':'Перемирие в этом месяце доступно.');
@@ -835,6 +839,7 @@ document.addEventListener('click',function(e){
   else if(a==='tglink')connectTg();
   else if(a==='cloudon')cloudOn();
   else if(a==='cloudjoin')cloudJoin();
+  else if(a==='winter'){SR.setWinter(S,b.checked);save();render();toast(b.checked?'Зимний режим включён.':'Зимний режим выключен.');}
   else if(a==='watch'){SR.setWatchCheck(S,b.checked);save();toast(b.checked?'Проверка часами включена.':'Проверка часами выключена.');}
   else if(a==='gotruce'){var sc=$('settingscard');sc.scrollIntoView({behavior:'smooth',block:'start'});$('truced').focus();}
   else if(a==='sumok'){summary=[];renderSummary();}

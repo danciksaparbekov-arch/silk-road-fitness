@@ -291,3 +291,14 @@ test('syncPlan: два устройства по очереди не затир�
   // устройство ещё не отслеживало версию облака (старый код) → безопасное слияние
   assert.equal(SR.syncPlan(10, null, 20, false), 'merge');
 });
+
+test('зимний режим: в программе нет турника, выключение возвращает', () => {
+  var s=SR.fresh(new Date('2026-12-08T12:00:00'));
+  SR.setWinter(s,true);
+  ['A','B'].forEach(function(w){s.plan.nextWorkout=w;
+    var ids=SR.buildWorkout?SR.buildWorkout(s,w).map(function(i){return i.ex;}):SR.programFor(s,new Date('2026-12-08T12:00:00')).items.map(function(i){return i.ex;});
+    assert.ok(!ids.some(function(i){return ['pullup','pull_neg','row_aus'].indexOf(i)>=0;}));
+    assert.ok(ids.indexOf('row_bp')>=0&&ids.indexOf('row_one')>=0);});
+  SR.setWinter(s,false);
+  assert.ok(SR.programFor(s,new Date('2026-12-08T12:00:00')).items.some(function(i){return i.ex==='row_aus';}));
+});

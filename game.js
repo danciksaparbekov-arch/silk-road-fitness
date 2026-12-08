@@ -42,6 +42,7 @@ var EXERCISES=[
  {id:'bulgarian',n:'Болгарские сплит-приседания (на ногу)',lad:'squat',k:1.1,t:12},
  {id:'pistol',n:'Пистолет с опорой (на ногу)',lad:'squat',k:1.8,t:10},
  {id:'row_bp',n:'Тяга рюкзака в наклоне',lad:'pull',k:1.2,t:15},
+ {id:'row_one',n:'Тяга рюкзака одной рукой (на руку)',lad:'pull',k:1.2,t:15},
  {id:'row_aus',n:'Австралийские подтягивания',lad:'pull',k:1.5,t:13},
  {id:'pull_neg',n:'Негативные подтягивания (5 с вниз)',lad:'pull',k:3,t:5},
  {id:'pullup',n:'Подтягивания',lad:'pull',k:3.5,t:8},
@@ -59,7 +60,7 @@ var LADDERS=[
  {id:'core',name:'Корпус',tiers:[{ex:'crunch'},{ex:'legraise',r:15},{ex:'plank',r:15},{ex:'plank_tap',req:'планка 3×60 с'}]}
 ];
 // Всегда доступны в свободном режиме, но не входят в Кузницу
-var EXTRA_FREE=['pike','pull_neg','row_aus','pullup'];
+var EXTRA_FREE=['pike','pull_neg','row_aus','pullup','row_one'];
 
 var REGIONS=[
  {n:'Иссык-Куль',note:'Тёплое озеро в горах. Отсюда всё начинается.'},
@@ -118,7 +119,7 @@ function fresh(now){
     provisions:0,foodDays:[],trainDays:[],restDays:[],lightDays:[],sessions:[],
     enemy:{miss:0,lastDay:addDays(t,-1),revenge:false,truceUntil:null,truceUsedMonth:{}},
     plan:{nextWorkout:'A',moved:null,weekStart:t},
-    settings:{trainDow:[2,4,6],time:'21:30',watchCheck:false},
+    settings:{trainDow:[2,4,6],time:'21:30',watchCheck:false,winter:false},
     unlocked:{push:0,squat:0,pull:0,core:0},
     startWeight:null,weight:null,weightKg:0,card:null,log:[]};
   s.garrison=spawnGarrison(0,1);
@@ -196,6 +197,7 @@ function weekSessions(s,now){
   return n;
 }
 function setWatchCheck(s,on){s.settings.watchCheck=on===true;return s.settings.watchCheck;}
+function setWinter(s,on){s.settings.winter=on===true;return s.settings.winter;}
 function setSettings(s,trainDow,time){
   var seen={},ok=Array.isArray(trainDow)&&trainDow.every(function(x){
     if(!(x>=0&&x<=6)||x%1!==0||seen[x])return false;seen[x]=1;return true;});
@@ -219,6 +221,12 @@ function buildWorkout(s,w){
       ex('pike',3,6,12),ex('row_aus',3,8,13),ex('squat_bp',4,12,20),ex('legraise',3,10,15)];
     items[0].rest=120;items[1].rest=120;items[2].rest=90;items[3].rest=90;items[4].rest=60;
   }
+  // Зима: турника нет, всё тяговое делается дома с рюкзаком
+  if(s.settings.winter===true)items=items.map(function(it){
+    if(it.ex==='pullup'||it.ex==='pull_neg')return ex('row_bp',4,8,15,{rest:it.rest});
+    if(it.ex==='row_aus')return ex('row_one',3,10,13,{rest:it.rest});
+    return it;
+  });
   return items;
 }
 // Программа дня: тренировка (A/B, короткая в будни, deload каждую 6-ю неделю) или день отдыха
@@ -609,7 +617,7 @@ Object.assign(SR,{
   fresh:fresh,migrate:migrate,mergeStates:mergeStates,syncPlan:syncPlan,spawnGarrison:spawnGarrison,count:count,hpOf:hpOf,
   isTrainDay:isTrainDay,hasSession:hasSession,planWeek:planWeek,weekSessions:weekSessions,setSettings:setSettings,
   programFor:programFor,canMove:canMove,moveToTomorrow:moveToTomorrow,markRest:markRest,canLight:canLight,markLight:markLight,availableEx:availableEx,
-  flagSets:flagSets,addSet:addSet,setWatchCheck:setWatchCheck,VERIFY_BONUS:VERIFY_BONUS,calcMods:calcMods,calcSession:calcSession,finishSession:finishSession,unitsText:unitsText,
+  flagSets:flagSets,addSet:addSet,setWatchCheck:setWatchCheck,setWinter:setWinter,VERIFY_BONUS:VERIFY_BONUS,calcMods:calcMods,calcSession:calcSession,finishSession:finishSession,unitsText:unitsText,
   saveWeight:saveWeight,markFood:markFood,unlockTier:unlockTier,drawCard:drawCard,claimCard:claimCard,
   shopInfo:shopInfo,buy:buy,simulateBattle:simulateBattle,attack:attack,bossReady:bossReady,passBoss:passBoss,conquer:conquer,
   garrisonView:garrisonView,threat:threat,processDays:processDays,startTruce:startTruce,addLog:addLog
